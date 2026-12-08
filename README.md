@@ -422,9 +422,12 @@
         }
 
         /**
-         * Предзагрузка озвучки для одной ячейки в фоне
+         * Предзагрузка озвучки для одной ячейки в фоне (работает только в среде с API)
          */
         async function preloadSantaVoice(cellIndex, code) {
+            if (window.location.protocol === "file:") {
+                return null;
+            }
             const cacheKey = `${cellIndex}_${code}`;
             if (santaAudioCache.has(cacheKey)) {
                 return santaAudioCache.get(cacheKey);
@@ -490,12 +493,74 @@
          * Плавная фоновая предзагрузка голоса Деда Мороза для всех 10 ячеек
          */
         async function preloadAllSantaVoices() {
+            if (window.location.protocol === "file:") return;
             for (let i = 0; i < gameState.days.length; i++) {
                 const item = gameState.days[i];
                 if (!item) continue;
                 preloadSantaVoice(i, item.code);
                 await new Promise(res => setTimeout(res, 220));
             }
+        }
+
+        /**
+         * Автономный новогодний перезвон колокольчиков (работает даже без интернета при скачивании HTML)
+         */
+        async function playFestiveChime(cellIndex) {
+            if (!gameState.soundEnabled || typeof Tone === "undefined") return;
+            try {
+                await Tone.start();
+                const synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.35, sustain: 0.1, release: 0.9 }
+                }).toDestination();
+                synth.volume.value = -8;
+
+                const melodies = [
+                    ["E5", "E5", "E5", "G5", "C5", "D5", "E5"],
+                    ["C5", "A5", "A5", "G5", "A5", "F5", "C5"],
+                    ["G5", "E5", "E5", "F5", "D5", "D5", "C5", "E5", "G5"],
+                    ["D5", "G5", "G5", "A5", "G5", "F#5", "E5", "E5"],
+                    ["C5", "E5", "G5", "C6", "G5", "E5", "C5"],
+                    ["E5", "F#5", "G5", "B5", "A5", "G5", "F#5", "E5"],
+                    ["G4", "C5", "E5", "G5", "E5", "C5", "G5"],
+                    ["A4", "C5", "E5", "A5", "G5", "E5", "C5"],
+                    ["F4", "A4", "C5", "F5", "E5", "C5", "A4"],
+                    ["C5", "E5", "G5", "B5", "C6", "G5", "E5", "C6"]
+                ];
+
+                const notes = melodies[cellIndex % melodies.length];
+                const now = Tone.now();
+                notes.forEach((note, idx) => {
+                    synth.triggerAttackRelease(note, "8n", now + idx * 0.14);
+                });
+            } catch (e) {
+                console.warn("Ошибка воспроизведения колокольчиков:", e);
+            }
+        }
+
+        /**
+         * Выбор лучшего русского мужского голоса в браузере для локального файла
+         */
+        let cachedRussianVoice = null;
+        function getBestRussianVoice() {
+            if (cachedRussianVoice) return cachedRussianVoice;
+            if (!("speechSynthesis" in window)) return null;
+            const voices = window.speechSynthesis.getVoices();
+            const ruVoices = voices.filter(v => v.lang.toLowerCase().includes("ru"));
+            if (ruVoices.length === 0) return null;
+
+            const maleVoice = ruVoices.find(v =>
+                /pavel|dmitry|maxim|yuri|aleksandr|male|муж/i.test(v.name)
+            );
+            cachedRussianVoice = maleVoice || ruVoices[0];
+            return cachedRussianVoice;
+        }
+
+        if ("speechSynthesis" in window) {
+            window.speechSynthesis.onvoiceschanged = () => {
+                cachedRussianVoice = null;
+                getBestRussianVoice();
+            };
         }
 
         /**
@@ -512,6 +577,13 @@
                 window.speechSynthesis.cancel();
             }
 
+            // При локальном открытии скачанного файла сразу запускаем перезвон и локальный голос Деда Мороза
+            if (window.location.protocol === "file:") {
+                playFestiveChime(cellIndex);
+                setTimeout(() => fallbackWebSpeechSanta(cellIndex, code), 350);
+                return;
+            }
+
             const cacheKey = `${cellIndex}_${code}`;
             let audioUrl = santaAudioCache.get(cacheKey);
 
@@ -523,9 +595,11 @@
                 const audio = new Audio(audioUrl);
                 currentSantaAudio = audio;
                 audio.play().catch(() => {
+                    playFestiveChime(cellIndex);
                     fallbackWebSpeechSanta(cellIndex, code);
                 });
             } else {
+                playFestiveChime(cellIndex);
                 fallbackWebSpeechSanta(cellIndex, code);
             }
         }
@@ -534,23 +608,29 @@
             if (!("speechSynthesis" in window) || !gameState.soundEnabled) return;
             window.speechSynthesis.cancel();
 
+            const spacedCode = code.split("").join(" ");
             const fallbackTexts = [
-                `Охохохо! Я подарочки принёс! Подарочек номер ${code}!`,
-                `Хо-хо-хо! Вторая снежинка принесла тебе код ${code}, Юля!`,
-                `Охохо! С наступающим праздником, внученька Юля! Твой код ${code}!`,
-                `Охохохо! Мороз трещит, а подарочек спешит! Код ${code}!`,
-                `Хо-хо-хо! Половина пути пройдена! Записывай волшебный код ${code}!`,
-                `Охохохо! Из самого Великого Устюга передаю тебе код ${code}!`,
-                `Хо-хо-хо! Снегурочка подсказала мне твой счастливый код: ${code}!`,
-                `Охохо! Новый год уже на пороге! Держи код ${code}!`,
-                `Хо-хо-хо! Почти все окошки открыты! Твой код ${code}!`,
-                `Охохохо! С Новым две тысячи двадцать седьмым годом, Юля! Финальный код ${code}!`
+                `Охохохо! Я подарочки принёс! Подарочек номер ${spacedCode}!`,
+                `Хо-хо-хо! Вторая снежинка принесла тебе код ${spacedCode}, Юля!`,
+                `Охохо! С наступающим праздником, внученька Юля! Твой код ${spacedCode}!`,
+                `Охохохо! Мороз трещит, а подарочек спешит! Код ${spacedCode}!`,
+                `Хо-хо-хо! Половина пути пройдена! Записывай волшебный код ${spacedCode}!`,
+                `Охохохо! Из самого Великого Устюга передаю тебе код ${spacedCode}!`,
+                `Хо-хо-хо! Снегурочка подсказала мне твой счастливый код: ${spacedCode}!`,
+                `Охохо! Новый год уже на пороге! Держи код ${spacedCode}!`,
+                `Хо-хо-хо! Почти все окошки открыты! Твой код ${spacedCode}!`,
+                `Охохохо! С Новым две тысячи двадцать седьмым годом, Юля! Финальный код ${spacedCode}!`
             ];
 
             const utterance = new SpeechSynthesisUtterance(fallbackTexts[cellIndex % fallbackTexts.length]);
+            const bestVoice = getBestRussianVoice();
+            if (bestVoice) {
+                utterance.voice = bestVoice;
+            }
             utterance.lang = "ru-RU";
-            utterance.pitch = 0.65;
-            utterance.rate = 0.92;
+            utterance.pitch = 0.55;
+            utterance.rate = 0.88;
+            utterance.volume = 1.0;
             window.speechSynthesis.speak(utterance);
         }
 
