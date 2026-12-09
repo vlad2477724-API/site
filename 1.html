@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новогодняя Музыкальная Шкатулка Qwen3.8-Omni-Flash
+ </title>
+    
+    <!-- Подключаем библиотеку Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.min.js"></script>
+
+    <style>
+        /* === CSS СТИЛИ (Новогодняя тема) === */
+        
+        :root {
+            --bg-color: #0f172a;       /* Темно-синий фон */
+            --card-bg: #1e293b;        /* Фон карточки элемента */
+            --text-main: #f8fafc;      /* Основной текст */
+            --accent-gold: #fbbf24;    /* Золотой акцент */
+            --accent-green: #22c55e;   /* Зеленый для статуса "Играет" */
+            --border-radius: 12px;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 600px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin: 0;
+            background: linear-gradient(to right, #fff, var(--accent-gold));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 0 20px rgba(251, 191, 36, 0.3);
+        }
+
+        p.subtitle {
+            color: #94a3b8;
+            margin-top: 10px;
+            font-style: italic;
+        }
+
+        /* Список мелодий */
+        ul.melody-list {
+            list-style-type: none;
+            padding: 0;
+            display: grid;
+            gap: 12px;
+        }
+
+        li.melody-item {
+            background-color: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: var(--border-radius);
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        li.melody-item:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            border-color: var(--accent-gold);
+        }
+
+        .melody-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .number-badge {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: var(--accent-gold);
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        .title {
+            font-weight: 500;
+            font-size: 1.05rem;
+        }
+
+        /* Кнопка воспроизведения */
+        button.play-btn {
+            background: transparent;
+            border: 1px solid var(--accent-gold);
+            color: var(--accent-gold);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            outline: none;
+            white-space: nowrap;
+        }
+
+        button.play-btn:hover {
+            background: var(--accent-gold);
+            color: var(--bg-color);
+            box-shadow: 0 0 10px var(--accent-gold);
+        }
+
+        /* Активное состояние кнопки (Зеленая подсветка) */
+        button.play-btn.active {
+            background-color: var(--accent-green);
+            border-color: var(--accent-green);
+            color: white;
+            box-shadow: 0 0 15px var(--accent-green);
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+        }
+
+        /* Адаптивность для мобильных */
+        @media (max-width: 480px) {
+            li.melody-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 10px;
+            }
+            
+            button.play-btn {
+                width: 100%;
+                text-align: center;
+            }
+            
+            .melody-info {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🎄 Новогодний Плейлист</h1>
+        <p class="subtitle">Нажмите «Проиграть», чтобы услышать магию звука</p>
+    </header>
+
+    <!-- Сюда скрипт добавит список мелодий -->
+    <ul id="melody-container" class="melody-list"></ul>
+</div>
+
+<script>
+    /**
+     * КОНСТАНТА: БАЗА МЕЛОДИЙ
+     * Каждая мелодия — это массив объектов нот.
+     * n: нота (например "C5")
+     * d: длительность в секундах
+     */
+    const NEW_YEAR_MELODIES = [
+        // 1. Jingle Bells (Классика)
+        { title: "Jingle Bells", notes: [
+            {n:"E5",d:0.2}, {n:"E5",d:0.2}, {n:"E5",d:0.4}, {n:"E5",d:0.2}, {n:"E5",d:0.2}, {n:"E5",d:0.4}, 
+            {n:"E5",d:0.2}, {n:"G5",d:0.2}, {n:"C5",d:0.3}, {n:"D5",d:0.1}, {n:"E5",d:0.8}, 
+            {n:"F5",d:0.2}, {n:"F5",d:0.2}, {n:"F5",d:0.3}, {n:"F5",d:0.1}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, 
+            {n:"E5",d:0.2}, {n:"E5",d:0.1}, {n:"E5",d:0.1}, {n:"G5",d:0.2}, {n:"G5",d:0.2}, {n:"F5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:1.0}
+        ]},
+        // 2. В лесу родилась ёлочка
+        { title: "В лесу родилась ёлочка", notes: [
+            {n:"C5",d:0.3}, {n:"A5",d:0.3}, {n:"A5",d:0.3}, {n:"G5",d:0.3}, {n:"A5",d:0.3}, {n:"F5",d:0.3}, {n:"C5",d:0.3}, {n:"C5",d:0.4},
+            {n:"C5",d:0.3}, {n:"A5",d:0.3}, {n:"A5",d:0.3}, {n:"Bb5",d:0.3}, {n:"G5",d:0.3}, {n:"C6",d:0.8},
+            {n:"C6",d:0.3}, {n:"D5",d:0.3}, {n:"D5",d:0.3}, {n:"Bb5",d:0.3}, {n:"Bb5",d:0.3}, {n:"A5",d:0.3}, {n:"G5",d:0.3}, {n:"F5",d:0.4},
+            {n:"C5",d:0.3}, {n:"A5",d:0.3}, {n:"A5",d:0.3}, {n:"G5",d:0.3}, {n:"A5",d:0.3}, {n:"F5",d:1.0}
+        ]},
+        // 3. We Wish You a Merry Christmas
+        { title: "We Wish You a Merry Christmas", notes: [
+            {n:"C5",d:0.4}, {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.4},
+            {n:"E4",d:0.2}, {n:"A4",d:0.2}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.4},
+            {n:"F4",d:0.2}, {n:"B4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4},
+            {n:"E4",d:0.2}, {n:"F4",d:0.2}, {n:"G4",d:0.2}, {n:"C4",d:0.2}, {n:"D4",d:0.2}, {n:"E4",d:0.2}, {n:"F4",d:1.0}
+        ]},
+        // 4. Silent Night (Тихая ночь)
+        { title: "Silent Night", notes: [
+            {n:"G5",d:0.6}, {n:"A5",d:0.3}, {n:"G5",d:0.3}, {n:"E5",d:1.2},
+            {n:"G5",d:0.6}, {n:"A5",d:0.3}, {n:"G5",d:0.3}, {n:"D5",d:1.2},
+            {n:"B5",d:0.6}, {n:"B5",d:0.3}, {n:"C6",d:0.3}, {n:"G5",d:1.2},
+            {n:"A5",d:0.6}, {n:"A5",d:0.3}, {n:"B5",d:0.3}, {n:"F5",d:1.2},
+            {n:"F5",d:0.6}, {n:"E5",d:0.3}, {n:"F5",d:0.3}, {n:"D5",d:0.9}, {n:"C5",d:0.3}, {n:"D5",d:0.3}, {n:"E5",d:0.3}, {n:"C5",d:1.2}
+        ]},
+        // 5. Deck the Halls
+        { title: "Deck the Halls", notes: [
+            {n:"D5",d:0.2}, {n:"D5",d:0.2}, {n:"D5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"Bb4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2},
+            {n:"F4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"Bb4",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.4}, {n:"D5",d:0.2},
+            {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"Bb4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.2},
+            {n:"C4",d:0.4}, {n:"D4",d:0.2}, {n:"E4",d:0.2}, {n:"F4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"Bb4",d:0.2}, {n:"C5",d:1.0}
+        ]},
+        // 6. Little Donkey (Маленький осёл)
+        { title: "Little Donkey", notes: [
+            {n:"E5",d:0.4}, {n:"E5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"G5",d:0.2}, {n:"G5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.4},
+            {n:"D5",d:0.4}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.4}, {n:"E5",d:0.2}, {n:"E5",d:0.2}, {n:"E5",d:0.4}, {n:"E5",d:0.4},
+            {n:"E5",d:0.4}, {n:"G5",d:0.2}, {n:"G5",d:0.2}, {n:"A5",d:0.4}, {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.4},
+            {n:"E5",d:0.4}, {n:"D5",d:0.4}, {n:"C5",d:0.8}, {n:"C5",d:0.4}, {n:"D5",d:0.4}, {n:"E5",d:1.0}
+        ]},
+        // 7. Up on the Housetop
+        { title: "Up on the Housetop", notes: [
+            {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.4}, {n:"G4",d:0.4}, {n:"F#4",d:0.2}, {n:"E4",d:0.2},
+            {n:"D4",d:0.4}, {n:"E4",d:0.2}, {n:"F#4",d:0.2}, {n:"G4",d:0.4}, {n:"E4",d:0.4}, {n:"G4",d:0.2}, {n:"G4",d:0.2},
+            {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.4}, {n:"G4",d:0.4}, {n:"F#4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.4}, {n:"E4",d:0.2},
+            {n:"F#4",d:0.2}, {n:"G4",d:0.4}, {n:"E4",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 8. Frosty the Snowman
+        { title: "Frosty the Snowman", notes: [
+            {n:"C5",d:0.4}, {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.4}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.6}, {n:"G4",d:0.2},
+            {n:"C5",d:0.4}, {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.4}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"E5",d:0.6}, {n:"G5",d:0.2},
+            {n:"F5",d:0.4}, {n:"F5",d:0.2}, {n:"F5",d:0.2}, {n:"E5",d:0.4}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.4}, {n:"E5",d:0.2},
+            {n:"F5",d:0.2}, {n:"G5",d:0.4}, {n:"E5",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 9. Rudolph the Red-Nosed Reindeer
+        { title: "Rudolph the Red-Nosed Reindeer", notes: [
+            {n:"G4",d:0.4}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.4},
+            {n:"D5",d:0.4}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.4}, {n:"G4",d:0.4}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.4},
+            {n:"G4",d:0.4}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.4},
+            {n:"D5",d:0.4}, {n:"C5",d:0.4}, {n:"B4",d:0.4}, {n:"A4",d:0.4}, {n:"G4",d:1.0}
+        ]},
+        // 10. The Twelve Days of Christmas
+        { title: "The Twelve Days of Christmas", notes: [
+            {n:"C5",d:0.4}, {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.4}, {n:"C5",d:0.4},
+            {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.4}, {n:"D5",d:0.4}, {n:"G4",d:0.2},
+            {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.4}, {n:"C5",d:0.4}, {n:"G4",d:0.2}, {n:"G4",d:0.2},
+            {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 11. O Come All Ye Faithful
+        { title: "O Come All Ye Faithful", notes: [
+            {n:"C4",d:0.4}, {n:"D4",d:0.2}, {n:"E4",d:0.2}, {n:"F4",d:0.4}, {n:"E4",d:0.2}, {n:"D4",d:0.2}, {n:"C4",d:0.4}, {n:"C4",d:0.4},
+            {n:"D4",d:0.2}, {n:"E4",d:0.2}, {n:"F4",d:0.4}, {n:"E4",d:0.2}, {n:"D4",d:0.2}, {n:"C4",d:0.4}, {n:"G4",d:0.4}, {n:"G4",d:0.2},
+            {n:"A4",d:0.2}, {n:"B4",d:0.4}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.4}, {n:"E4",d:0.4}, {n:"F4",d:0.2}, {n:"G4",d:0.2},
+            {n:"A4",d:0.4}, {n:"G4",d:0.4}, {n:"F4",d:0.4}, {n:"E4",d:0.4}, {n:"D4",d:0.4}, {n:"C4",d:1.0}
+        ]},
+        // 12. Joy to the World
+        { title: "Joy to the World", notes: [
+            {n:"C6",d:0.4}, {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, {n:"D5",d:0.4}, {n:"C5",d:0.4},
+            {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:0.4}, {n:"G5",d:0.4},
+            {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.4}, {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.4}, {n:"E5",d:0.2},
+            {n:"D5",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:1.0}
+        ]},
+        // 13. God Rest Ye Merry Gentlemen
+        { title: "God Rest Ye Merry Gentlemen", notes: [
+            {n:"E5",d:0.4}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.4}, {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.4}, {n:"F5",d:0.4},
+            {n:"E5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:0.4}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4}, {n:"A4",d:0.4}, {n:"B4",d:0.2},
+            {n:"C5",d:0.2}, {n:"D5",d:0.4}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.4}, {n:"G4",d:0.4}, {n:"F4",d:0.2}, {n:"E4",d:0.2},
+            {n:"D4",d:0.4}, {n:"E4",d:0.2}, {n:"F4",d:0.2}, {n:"G4",d:0.4}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:1.0}
+        ]},
+        // 14. Holly Jolly Christmas
+        { title: "Holly Jolly Christmas", notes: [
+            {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.4}, {n:"C5",d:0.2}, {n:"C5",d:0.2},
+            {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.4}, {n:"F5",d:0.2}, {n:"F5",d:0.2}, {n:"F5",d:0.2}, {n:"F5",d:0.2},
+            {n:"E5",d:0.2}, {n:"D5",d:0.4}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.4},
+            {n:"G5",d:0.4}, {n:"E5",d:0.4}, {n:"C5",d:0.8}, {n:"C5",d:0.4}, {n:"D5",d:0.4}, {n:"E5",d:1.0}
+        ]},
+        // 15. Silver Bells
+        { title: "Silver Bells", notes: [
+            {n:"E5",d:0.4}, {n:"E5",d:0.2}, {n:"F5",d:0.2}, {n:"G5",d:0.4}, {n:"E5",d:0.4}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.4},
+            {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.4}, {n:"D5",d:0.4}, {n:"C5",d:0.8},
+            {n:"G4",d:0.4}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"G5",d:0.4},
+            {n:"F5",d:0.4}, {n:"E5",d:0.4}, {n:"D5",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 16. Winter Wonderland
+        { title: "Winter Wonderland", notes: [
+            {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"G5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.4},
+            {n:"E5",d:0.4}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"D5",d:0.4}, {n:"E5",d:0.2}, {n:"F5",d:0.2}, {n:"G5",d:0.4}, {n:"A5",d:0.4},
+            {n:"G5",d:0.4}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, {n:"D5",d:0.4}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.4},
+            {n:"E5",d:0.4}, {n:"F5",d:0.4}, {n:"G5",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 17. Let It Snow
+        { title: "Let It Snow! Let It Snow! Let It Snow!", notes: [
+            {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4}, {n:"A4",d:0.2},
+            {n:"B4",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4}, {n:"F4",d:0.2},
+            {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4}, {n:"E4",d:0.2},
+            {n:"F4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"C5",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 18. Sleigh Ride
+        { title: "Sleigh Ride", notes: [
+            {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"B4",d:0.2},
+            {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.4}, {n:"E4",d:0.2}, {n:"F4",d:0.2}, {n:"G4",d:0.2},
+            {n:"A4",d:0.2}, {n:"B4",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.4}, {n:"E5",d:0.2}, {n:"D5",d:0.2},
+            {n:"C5",d:0.4}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.4}, {n:"G4",d:1.0}
+        ]},
+        // 19. Jingle Bell Rock
+        { title: "Jingle Bell Rock", notes: [
+            {n:"A4",d:0.2}, {n:"A4",d:0.2}, {n:"A4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2}, {n:"B4",d:0.4}, {n:"A4",d:0.2},
+            {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.2}, {n:"E4",d:0.4}, {n:"F4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.2},
+            {n:"B4",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.2}, {n:"A4",d:0.2}, {n:"G4",d:0.4}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.2},
+            {n:"C4",d:0.4}, {n:"D4",d:0.2}, {n:"E4",d:0.2}, {n:"F4",d:0.2}, {n:"G4",d:0.2}, {n:"A4",d:0.4}, {n:"A4",d:1.0}
+        ]},
+        // 20. All I Want for Christmas Is You (Intro motif)
+        { title: "All I Want for Christmas Is You", notes: [
+            {n:"G5",d:0.2}, {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.4}, {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.2},
+            {n:"E5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.2}, {n:"G5",d:0.4}, {n:"A5",d:0.2},
+            {n:"B5",d:0.2}, {n:"C6",d:0.4}, {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, {n:"D5",d:0.2},
+            {n:"C5",d:0.8}, {n:"C5",d:0.4}, {n:"D5",d:0.4}, {n:"E5",d:1.0}
+        ]},
+        // 21. Рождественская сказка (Original Variation 1)
+        { title: "Рождественская сказка", notes: [
+            {n:"C5",d:0.4}, {n:"E5",d:0.4}, {n:"G5",d:0.4}, {n:"C6",d:0.8}, {n:"B5",d:0.4}, {n:"A5",d:0.4}, {n:"G5",d:0.8},
+            {n:"F5",d:0.4}, {n:"A5",d:0.4}, {n:"C6",d:0.4}, {n:"F6",d:0.8}, {n:"E6",d:0.4}, {n:"D6",d:0.4}, {n:"C6",d:0.8},
+            {n:"G5",d:0.4}, {n:"B5",d:0.4}, {n:"D6",d:0.4}, {n:"G6",d:0.8}, {n:"F6",d:0.4}, {n:"E6",d:0.4}, {n:"D6",d:0.8},
+            {n:"C6",d:0.8}, {n:"G5",d:0.4}, {n:"C6",d:1.2}
+        ]},
+        // 22. Танец снежинок (Original Variation 2)
+        { title: "Танец снежинок", notes: [
+            {n:"E5",d:0.2}, {n:"F5",d:0.2}, {n:"G5",d:0.2}, {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.2}, {n:"D6",d:0.2}, {n:"E6",d:0.4},
+            {n:"D6",d:0.2}, {n:"C6",d:0.2}, {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.2}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, {n:"D5",d:0.4},
+            {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.2}, {n:"G5",d:0.2}, {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.4},
+            {n:"B5",d:0.4}, {n:"A5",d:0.4}, {n:"G5",d:0.4}, {n:"F5",d:0.4}, {n:"E5",d:1.0}
+        ]},
+        // 23. Зимнее утро (Original Variation 3)
+        { title: "Зимнее утро", notes: [
+            {n:"A4",d:0.4}, {n:"C5",d:0.4}, {n:"E5",d:0.4}, {n:"A5",d:0.8}, {n:"G5",d:0.4}, {n:"E5",d:0.4}, {n:"C5",d:0.8},
+            {n:"B4",d:0.4}, {n:"D5",d:0.4}, {n:"F5",d:0.4}, {n:"B5",d:0.8}, {n:"A5",d:0.4}, {n:"F5",d:0.4}, {n:"D5",d:0.8},
+            {n:"C5",d:0.4}, {n:"E5",d:0.4}, {n:"G5",d:0.4}, {n:"C6",d:0.8}, {n:"B5",d:0.4}, {n:"A5",d:0.4}, {n:"G5",d:0.8},
+            {n:"F5",d:0.8}, {n:"E5",d:0.4}, {n:"A4",d:1.2}
+        ]},
+        // 24. Праздничный вальс (Original Variation 4)
+        { title: "Праздничный вальс", notes: [
+            {n:"D5",d:0.3}, {n:"F5",d:0.3}, {n:"A5",d:0.3}, {n:"D6",d:0.6}, {n:"C6",d:0.3}, {n:"A5",d:0.3}, {n:"F5",d:0.6},
+            {n:"G5",d:0.3}, {n:"B5",d:0.3}, {n:"D6",d:0.3}, {n:"G6",d:0.6}, {n:"F6",d:0.3}, {n:"D6",d:0.3}, {n:"B5",d:0.6},
+            {n:"A5",d:0.3}, {n:"C6",d:0.3}, {n:"E6",d:0.3}, {n:"A6",d:0.6}, {n:"G6",d:0.3}, {n:"E6",d:0.3}, {n:"C6",d:0.6},
+            {n:"D6",d:0.6}, {n:"A5",d:0.3}, {n:"D5",d:1.2}
+        ]},
+        // 25. Секрет Деда Мороза (Original Variation 5)
+        { title: "Секрет Деда Мороза", notes: [
+            {n:"G4",d:0.2}, {n:"B4",d:0.2}, {n:"D5",d:0.2}, {n:"G5",d:0.4}, {n:"F5",d:0.2}, {n:"D5",d:0.2}, {n:"B4",d:0.4},
+            {n:"C5",d:0.2}, {n:"E5",d:0.2}, {n:"G5",d:0.2}, {n:"C6",d:0.4}, {n:"B5",d:0.2}, {n:"G5",d:0.2}, {n:"E5",d:0.4},
+            {n:"A4",d:0.2}, {n:"C5",d:0.2}, {n:"E5",d:0.2}, {n:"A5",d:0.4}, {n:"G5",d:0.2}, {n:"E5",d:0.2}, {n:"C5",d:0.4},
+            {n:"D5",d:0.4}, {n:"B4",d:0.4}, {n:"G4",d:0.8}, {n:"G4",d:1.0}
+        ]},
+        // 26. Хоровод звезд (Original Variation 6)
+        { title: "Хоровод звезд", notes: [
+            {n:"E5",d:0.3}, {n:"G5",d:0.3}, {n:"B5",d:0.3}, {n:"E6",d:0.6}, {n:"D6",d:0.3}, {n:"B5",d:0.3}, {n:"G5",d:0.6},
+            {n:"F5",d:0.3}, {n:"A5",d:0.3}, {n:"C6",d:0.3}, {n:"F6",d:0.6}, {n:"E6",d:0.3}, {n:"C6",d:0.3}, {n:"A5",d:0.6},
+            {n:"G5",d:0.3}, {n:"B5",d:0.3}, {n:"D6",d:0.3}, {n:"G6",d:0.6}, {n:"F6",d:0.3}, {n:"D6",d:0.3}, {n:"B5",d:0.6},
+            {n:"C6",d:0.6}, {n:"G5",d:0.3}, {n:"C5",d:1.2}
+        ]},
+        // 27. Снежная симфония (Original Variation 7)
+        { title: "Снежная симфония", notes: [
+            {n:"C5",d:0.2}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.2}, {n:"G5",d:0.2}, {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.4},
+            {n:"B5",d:0.2}, {n:"A5",d:0.2}, {n:"G5",d:0.2}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:0.2}, {n:"B4",d:0.4},
+            {n:"A4",d:0.2}, {n:"G4",d:0.2}, {n:"F4",d:0.2}, {n:"E4",d:0.2}, {n:"D4",d:0.2}, {n:"C4",d:0.2}, {n:"B3",d:0.2}, {n:"A3",d:0.4},
+            {n:"C4",d:0.8}, {n:"E4",d:0.4}, {n:"G4",d:0.4}, {n:"C5",d:1.0}
+        ]},
+        // 28. Ёлочные игрушки (Original Variation 8)
+        { title: "Ёлочные игрушки", notes: [
+            {n:"G5",d:0.2}, {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.2}, {n:"D6",d:0.4}, {n:"C6",d:0.2}, {n:"B5",d:0.2}, {n:"A5",d:0.2},
+            {n:"G5",d:0.4}, {n:"F5",d:0.2}, {n:"E5",d:0.2}, {n:"D5",d:0.2}, {n:"C5",d:0.4}, {n:"D5",d:0.2}, {n:"E5",d:0.2}, {n:"F5",d:0.2},
+            {n:"G5",d:0.4}, {n:"A5",d:0.2}, {n:"B5",d:0.2}, {n:"C6",d:0.2}, {n:"D6",d:0.4}, {n:"E6",d:0.2}, {n:"D6",d:0.2}, {n:"C6",d:0.2},
+            {n:"B5",d:0.4}, {n:"A5",d:0.4}, {n:"G5",d:0.4}, {n:"G5",d:1.0}
+        ]},
+        // 29. Новогодний бой курантов (Original Variation 9)
+        { title: "Новогодний бой курантов", notes: [
+            {n:"C4",d:0.5}, {n:"C4",d:0.5}, {n:"G4",d:0.5}, {n:"G4",d:0.5}, {n:"A4",d:0.5}, {n:"A4",d:0.5}, {n:"G4",d:1.0},
+            {n:"F4",d:0.5}, {n:"F4",d:0.5}, {n:"E4",d:0.5}, {n:"E4",d:0.5}, {n:"D4",d:0.5}, {n:"D4",d:0.5}, {n:"C4",d:1.0},
+            {n:"C4",d:0.5}, {n:"C4",d:0.5}, {n:"G4",d:0.5}, {n:"G4",d:0.5}, {n:"A4",d:0.5}, {n:"A4",d:0.5}, {n:"G4",d:1.0},
+            {n:"F4",d:0.5}, {n:"E4",d:0.5}, {n:"D4",d:0.5}, {n:"C4",d:2.0}
+        ]},
+        // 30. Финальный аккорд (Original Variation 10)
+        { title: "Финальный аккорд", notes: [
+            {n:"C5",d:0.2}, {n:"E5",d:0.2}, {n:"G5",d:0.2}, {n:"C6",d:0.4}, {n:"B5",d:0.2}, {n:"G5",d:0.2}, {n:"E5",d:0.2}, {n:"C5",d:0.4},
+            {n:"D5",d:0.2}, {n:"F5",d:0.2}, {n:"A5",d:0.2}, {n:"D6",d:0.4}, {n:"C6",d:0.2}, {n:"A5",d:0.2}, {n:"F5",d:0.2}, {n:"D5",d:0.4},
+            {n:"E5",d:0.2}, {n:"G5",d:0.2}, {n:"B5",d:0.2}, {n:"E6",d:0.4}, {n:"D6",d:0.2}, {n:"B5",d:0.2}, {n:"G5",d:0.2}, {n:"E5",d:0.4},
+            {n:"F5",d:0.4}, {n:"G5",d:0.4}, {n:"A5",d:0.4}, {n:"B5",d:0.4}, {n:"C6",d:2.0}
+        ]}
+    ];
+
+    // === ЛОГИКА ПРИЛОЖЕНИЯ ===
+
+    let synth = null;          // Объект синтезатора
+    let currentTimeoutId = null; // ID таймера для сброса кнопки
+    let activeButtonIndex = -1;  // Индекс активной кнопки (-1 значит ничего не играет)
+
+    /**
+     * Инициализация синтезатора Tone.js
+     * Вызывается один раз при первом взаимодействии пользователя
+     */
+    function initSynth() {
+        if (!synth) {
+            // Создаем полифонический синтезатор
+            synth = new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: "triangle" }, // Треугольная волна (мягче, чем синус, ярче чем пила)
+                envelope: {
+                    attack: 0.02,   // Быстрая атака
+                    decay: 0.1,     // Затухание
+                    sustain: 0.3,   // Уровень поддержки
+                    release: 1.0    // Долгий релиз для эффекта "хвоста"
+                }
+            }).toDestination();
+            
+            // Устанавливаем общую громкость (чуть тише максимума)
+            synth.volume.value = -6;
+        }
+    }
+
+    /**
+     * Остановка текущего звучания и сброс UI
+     */
+    function stopPlayback() {
+        if (currentTimeoutId) {
+            clearTimeout(currentTimeoutId);
+            currentTimeoutId = null;
+        }
+        if (synth) {
+            synth.releaseAll(); // Немедленно глушим все ноты
+        }
+        resetActiveButton();
+    }
+
+    /**
+     * Возвращает кнопку в исходное состояние
+     */
+    function resetActiveButton() {
+        if (activeButtonIndex !== -1) {
+            const btn = document.getElementById(`btn-${activeButtonIndex}`);
+            if (btn) {
+                btn.textContent = "Проиграть";
+                btn.classList.remove("active");
+            }
+            activeButtonIndex = -1;
+        }
+    }
+
+    /**
+     * Главная функция проигрывания мелодии
+     * @param {number} index - индекс мелодии в массиве
+     */
+    async function playMelody(index) {
+        // 1. Запуск AudioContext (требование браузеров для звука)
+        await Tone.start();
+        initSynth();
+
+        // 2. Если уже что-то играет, останавливаем это
+        if (activeButtonIndex !== -1) {
+            stopPlayback();
+        }
+
+        const melodyData = NEW_YEAR_MELODIES[index];
+        const notes = melodyData.notes;
+        
+        // 3. Обновляем UI (кнопка становится зеленой)
+        const btn = document.getElementById(`btn-${index}`);
+        btn.textContent = "Играет...";
+        btn.classList.add("active");
+        activeButtonIndex = index;
+
+        // 4. Планируем ноты
+        let currentTime = Tone.now(); // Текущее время аудио-движка
+        
+        // Небольшая пауза перед стартом, чтобы кнопка успела обновиться визуально
+        currentTime += 0.1; 
+
+        notes.forEach(noteObj => {
+            // triggerAttackRelease(нота, длительность, время_старта)
+            synth.triggerAttackRelease(noteObj.n, noteObj.d, currentTime);
+            
+            // Сдвигаем время старта следующей ноты
+            currentTime += noteObj.d;
+        });
+
+        // 5. Рассчитываем общую длительность для сброса кнопки
+        // Добавляем буфер времени (релиз + запас)
+        const totalDuration = (currentTime - Tone.now()) * 1000 + 500; 
+        
+        // Ставим таймер, который вернет кнопку в нормальное состояние после конца музыки
+        currentTimeoutId = setTimeout(() => {
+            resetActiveButton();
+        }, totalDuration);
+    }
+
+    /**
+     * Отрисовка списка мелодий в DOM
+     */
+    function renderList() {
+        const container = document.getElementById('melody-container');
+        
+        NEW_YEAR_MELODIES.forEach((melody, index) => {
+            const li = document.createElement('li');
+            li.className = 'melody-item';
+            
+            li.innerHTML = `
+                <div class="melody-info">
+                    <span class="number-badge">${index + 1}</span>
+                    <span class="title">${melody.title}</span>
+                </div>
+                <button id="btn-${index}" class="play-btn" onclick="playMelody(${index})">
+                    Проиграть
+                </button>
+            `;
+            
+            container.appendChild(li);
+        });
+    }
+
+    // Запускаем отрисовку при загрузке страницы
+    window.onload = renderList;
+
+</script>
+
+</body>
+</html>
