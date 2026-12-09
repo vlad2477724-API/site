@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новогодние мелодии — 30 мелодий на Tone.js</title>
+
+    <!-- Единственная внешняя библиотека: генерация звука через Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        /* ===== Базовые цвета и фон ===== */
+        :root {
+            --bg-dark: #070b18;
+            --bg-card: rgba(19, 26, 46, 0.82);
+            --gold: #f6c96b;
+            --gold-soft: #ffe6a8;
+            --neon: #65e6ff;
+            --green: #37d98a;
+            --text: #eaf0ff;
+            --text-muted: #8fa0c0;
+            --border: rgba(246, 201, 107, 0.18);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(900px 520px at 12% -8%, rgba(101, 230, 255, 0.13), transparent 65%),
+                radial-gradient(760px 520px at 92% 4%, rgba(246, 201, 107, 0.14), transparent 65%),
+                radial-gradient(700px 500px at 50% 110%, rgba(55, 217, 138, 0.08), transparent 70%),
+                var(--bg-dark);
+            background-attachment: fixed;
+            overflow-x: hidden;
+        }
+
+        /* ===== Падающий снег (декоративный слой) ===== */
+        #snowLayer {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 0;
+        }
+        .snowflake {
+            position: absolute;
+            top: -6%;
+            color: rgba(220, 240, 255, 0.65);
+            text-shadow: 0 0 8px rgba(101, 230, 255, 0.55);
+            animation-name: snowFall;
+            animation-timing-function: linear;
+            animation-iteration-count: infinite;
+        }
+        @keyframes snowFall {
+            0%   { transform: translate(0, -10vh) rotate(0deg); opacity: 0; }
+            10%  { opacity: 1; }
+            90%  { opacity: 0.8; }
+            100% { transform: translate(40px, 110vh) rotate(240deg); opacity: 0; }
+        }
+
+        /* ===== Каркас страницы ===== */
+        .page {
+            position: relative;
+            z-index: 1;
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 40px 20px 64px;
+        }
+
+        header { text-align: center; margin-bottom: 28px; }
+
+        .eyebrow {
+            display: inline-block;
+            padding: 7px 16px;
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            background: rgba(246, 201, 107, 0.07);
+            color: var(--gold);
+            font-size: 12px;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 18px 0 8px;
+            font-size: clamp(32px, 6vw, 58px);
+            line-height: 1.1;
+            font-weight: 800;
+            background: linear-gradient(100deg, var(--gold-soft), var(--gold) 45%, var(--neon));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            filter: drop-shadow(0 0 18px rgba(246, 201, 107, 0.28));
+        }
+
+        .subtitle {
+            max-width: 640px;
+            margin: 0 auto;
+            color: var(--text-muted);
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        /* ===== Панель управления ===== */
+        .controlPanel {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 14px;
+            justify-content: space-between;
+            margin: 30px 0 22px;
+            padding: 16px 20px;
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            background: linear-gradient(120deg, rgba(246, 201, 107, 0.07), rgba(101, 230, 255, 0.05));
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+        }
+
+        .statusBlock { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .statusDot {
+            flex: 0 0 auto;
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background: #3a4560;
+            box-shadow: 0 0 0 4px rgba(58, 69, 96, 0.18);
+            transition: background 0.25s, box-shadow 0.25s;
+        }
+        .statusDot.is-active { background: var(--green); box-shadow: 0 0 14px 4px rgba(55, 217, 138, 0.45); }
+        #statusText { font-size: 14px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #statusText strong { color: var(--gold-soft); font-weight: 600; }
+
+        .panelControls { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+        .volumeControl { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-muted); }
+        .volumeControl input[type="range"] {
+            width: 108px;
+            accent-color: var(--gold);
+            cursor: pointer;
+        }
+
+        .stopButton {
+            padding: 9px 16px;
+            border: 1px solid rgba(246, 201, 107, 0.45);
+            border-radius: 10px;
+            background: rgba(246, 201, 107, 0.08);
+            color: var(--gold-soft);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.2s;
+        }
+        .stopButton:hover { background: rgba(246, 201, 107, 0.2); transform: translateY(-1px); }
+
+        /* ===== Список мелодий ===== */
+        .melodyGrid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+
+        .melodyCard {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 13px 14px;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 14px;
+            background: var(--bg-card);
+            backdrop-filter: blur(6px);
+            transition: border-color 0.25s, box-shadow 0.25s, transform 0.25s;
+        }
+        .melodyCard:hover {
+            border-color: rgba(246, 201, 107, 0.45);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+        }
+        .melodyCard.is-active {
+            border-color: rgba(55, 217, 138, 0.6);
+            box-shadow: 0 0 0 1px rgba(55, 217, 138, 0.14), 0 0 28px rgba(55, 217, 138, 0.13);
+        }
+
+        .melodyNumber {
+            flex: 0 0 40px;
+            height: 40px;
+            display: grid;
+            place-items: center;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--gold);
+            font-weight: 700;
+            font-size: 15px;
+            background: rgba(246, 201, 107, 0.06);
+            text-shadow: 0 0 12px rgba(246, 201, 107, 0.5);
+        }
+
+        .melodyInfo { flex: 1 1 auto; min-width: 0; }
+        .melodyTitle {
+            font-size: 15px;
+            font-weight: 600;
+            line-height: 1.3;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .melodyDuration { margin-top: 3px; font-size: 11px; color: var(--text-muted); letter-spacing: 0.04em; }
+
+        /* Полоса прогресса активной мелодии */
+        .progressTrack {
+            margin-top: 8px;
+            height: 3px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            overflow: hidden;
+        }
+        .progressFill {
+            width: 0%;
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--gold), var(--green));
+            box-shadow: 0 0 8px rgba(55, 217, 138, 0.7);
+        }
+
+        .playButton {
+            flex: 0 0 auto;
+            min-width: 98px;
+            padding: 10px 14px;
+            border: 1px solid rgba(101, 230, 255, 0.42);
+            border-radius: 10px;
+            background: rgba(101, 230, 255, 0.08);
+            color: #b9efff;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .playButton:hover { background: rgba(101, 230, 255, 0.2); box-shadow: 0 0 16px rgba(101, 230, 255, 0.25); }
+        .playButton:focus-visible, .stopButton:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+        /* Состояние «Играет...» — зелёная подсветка */
+        .playButton.is-playing {
+            border-color: rgba(55, 217, 138, 0.85);
+            background: linear-gradient(135deg, rgba(55, 217, 138, 0.28), rgba(37, 170, 110, 0.18));
+            color: #d6ffe9;
+            box-shadow: 0 0 18px rgba(55, 217, 138, 0.42);
+        }
+
+        footer {
+            margin-top: 34px;
+            text-align: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            line-height: 1.7;
+        }
+        footer span { color: var(--gold); }
+
+        /* ===== Адаптивность под мобильные устройства ===== */
+        @media (max-width: 760px) {
+            .page { padding: 26px 14px 44px; }
+            .melodyGrid { grid-template-columns: 1fr; gap: 10px; }
+            .controlPanel { flex-direction: column; align-items: stretch; gap: 12px; padding: 14px; }
+            .panelControls { justify-content: space-between; }
+            .melodyCard { gap: 10px; padding: 11px; }
+            .melodyNumber { flex-basis: 34px; height: 34px; font-size: 13px; }
+            .melodyTitle { font-size: 14px; }
+            .playButton { min-width: 88px; padding: 9px 10px; font-size: 12px; }
+            #statusText { white-space: normal; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #snowLayer { display: none; }
+            * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="snowLayer" aria-hidden="true"></div>
+
+    <main class="page">
+        <header>
+            <div class="eyebrow">30 мелодий · только синтез звука</div>
+            <h1>Новогодние мелодии</h1>
+            <p class="subtitle">
+                Нажмите «Проиграть» — и колокольчиковое пианино Tone.js сыграет короткую праздничную фразу.
+                Новый запуск останавливает предыдущую мелодию.
+            </p>
+        </header>
+
+        <section class="controlPanel" aria-label="Панель управления">
+            <div class="statusBlock">
+                <span class="statusDot" id="statusDot"></span>
+                <span id="statusText" aria-live="polite">Выберите мелодию из списка</span>
+            </div>
+            <div class="panelControls">
+                <label class="volumeControl" for="volumeSlider">
+                    Громкость
+                    <input type="range" id="volumeSlider" min="0" max="100" value="60">
+                </label>
+                <button type="button" class="stopButton" id="stopButton">■ Остановить</button>
+            </div>
+        </section>
+
+        <section class="melodyGrid" id="melodyGrid" aria-label="Список из 30 новогодних мелодий"></section>
+
+        <footer>
+            Звук генерируется в браузере с помощью <span>Tone.PolySynth</span> — без mp3 и внешних баз данных.<br>
+            Каждая мелодия завершается длинной финальной нотой.
+        </footer>
+    </main>
+
+    <script>
+    "use strict";
+
+    /* =========================================================================
+       БАЗА МЕЛОДИЙ
+       Каждая мелодия — массив объектов { n: "НОТА", d: ДЛИТЕЛЬНОСТЬ_В_СЕКУНДАХ }.
+       30 фраз по 7–15 секунд; последняя нота всегда длинная (логическая точка).
+       ========================================================================= */
+    const NEW_YEAR_MELODIES = [
+        // 1. Jingle Bells (полный припев с завершением)
+        [
+            { n: "E5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.44 },
+            { n: "E5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.44 },
+            { n: "E5", d: 0.22 }, { n: "G5", d: 0.22 }, { n: "C5", d: 0.32 }, { n: "D5", d: 0.14 }, { n: "E5", d: 0.75 },
+            { n: "F5", d: 0.22 }, { n: "F5", d: 0.22 }, { n: "F5", d: 0.32 }, { n: "F5", d: 0.14 },
+            { n: "F5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.22 }, { n: "E5", d: 0.12 }, { n: "E5", d: 0.12 },
+            { n: "G5", d: 0.22 }, { n: "G5", d: 0.22 }, { n: "F5", d: 0.22 }, { n: "D5", d: 0.22 }, { n: "C5", d: 1.10 }
+        ],
+        // 2. В лесу родилась ёлочка (полный куплет)
+        [
+            { n: "C5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "G5", d: 0.28 },
+            { n: "A5", d: 0.28 }, { n: "F5", d: 0.28 }, { n: "C5", d: 0.28 }, { n: "C5", d: 0.36 },
+            { n: "C5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "Bb5", d: 0.28 },
+            { n: "G5", d: 0.28 }, { n: "C6", d: 0.65 },
+            { n: "C6", d: 0.28 }, { n: "D5", d: 0.28 }, { n: "D5", d: 0.28 }, { n: "Bb5", d: 0.28 },
+            { n: "Bb5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "G5", d: 0.28 }, { n: "F5", d: 0.36 },
+            { n: "C5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "A5", d: 0.28 }, { n: "G5", d: 0.28 },
+            { n: "A5", d: 0.28 }, { n: "F5", d: 1.10 }
+        ],
+        // 3. Маленькой ёлочке холодно зимой
+        [
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 },
+            { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 },
+            { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "B4", d: 0.30 },
+            { n: "C5", d: 1.30 }
+        ],
+        // 4. Пять минут
+        [
+            { n: "C5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "C5", d: 0.30 },
+            { n: "D5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 0.26 }, { n: "G4", d: 0.26 }, { n: "A4", d: 0.26 }, { n: "B4", d: 0.30 },
+            { n: "C5", d: 1.30 }
+        ],
+        // 5. Снежинка
+        [
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "B5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "C5", d: 1.40 }
+        ],
+        // 6. Тихая ночь (Silent Night)
+        [
+            { n: "G5", d: 0.30 }, { n: "A5", d: 0.30 }, { n: "G5", d: 0.30 }, { n: "E5", d: 0.42 },
+            { n: "G5", d: 0.30 }, { n: "A5", d: 0.30 }, { n: "G5", d: 0.30 }, { n: "E5", d: 0.42 },
+            { n: "D6", d: 0.34 }, { n: "D6", d: 0.34 }, { n: "B5", d: 0.50 },
+            { n: "C6", d: 0.34 }, { n: "C6", d: 0.34 }, { n: "G5", d: 0.50 },
+            { n: "A5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "A5", d: 0.32 },
+            { n: "G5", d: 0.30 }, { n: "A5", d: 0.30 }, { n: "G5", d: 0.30 }, { n: "E5", d: 0.42 },
+            { n: "D5", d: 0.28 }, { n: "F5", d: 0.28 }, { n: "E5", d: 0.28 }, { n: "D5", d: 0.28 },
+            { n: "C5", d: 1.40 }
+        ],
+        // 7. Deck the Halls
+        [
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "C5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "C5", d: 1.30 }
+        ],
+        // 8. We Wish You a Merry Christmas
+        [
+            { n: "C5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "B5", d: 0.30 },
+            { n: "A5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "C5", d: 0.30 },
+            { n: "C5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.35 }
+        ],
+        // 9. Jingle Bells (вариация)
+        [
+            { n: "E5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "D5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "B4", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.35 }
+        ],
+        // 10. Ёлочка (вариация)
+        [
+            { n: "C5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "C5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "Bb5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "D6", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "Bb5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "C5", d: 1.35 }
+        ],
+        // 11. Морозный вальс
+        [
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "D6", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "E6", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "C6", d: 1.40 }
+        ],
+        // 12. Серебристые колокольчики
+        [
+            { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "E6", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "D6", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "E6", d: 0.27 }, { n: "G6", d: 0.30 },
+            { n: "E6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "B4", d: 0.27 }, { n: "G4", d: 0.30 },
+            { n: "C5", d: 1.40 }
+        ],
+        // 13. Зимний вечер
+        [
+            { n: "C5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "B4", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.35 }
+        ],
+        // 14. Огоньки на ёлке
+        [
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "E6", d: 0.30 },
+            { n: "D6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "F6", d: 0.30 },
+            { n: "E6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "G6", d: 0.30 },
+            { n: "F6", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "C6", d: 1.40 }
+        ],
+        // 15. Сказочный снегопад
+        [
+            { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "D6", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.35 }
+        ],
+        // 16. Куранты
+        [
+            { n: "C5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "G5", d: 0.32 },
+            { n: "A5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.32 },
+            { n: "F5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "E5", d: 0.32 },
+            { n: "D5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "G4", d: 0.32 },
+            { n: "C5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.32 },
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "E6", d: 0.32 },
+            { n: "D6", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "F5", d: 0.32 },
+            { n: "C5", d: 1.50 }
+        ],
+        // 17. Праздничный хоровод
+        [
+            { n: "C5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "D5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "A5", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "A5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "B5", d: 0.30 },
+            { n: "C6", d: 1.40 }
+        ],
+        // 18. Золотая гирлянда
+        [
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "E6", d: 0.27 }, { n: "G6", d: 0.27 }, { n: "E6", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "C6", d: 1.40 }
+        ],
+        // 19. Санта в пути
+        [
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "C5", d: 0.30 },
+            { n: "D5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "C5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "B5", d: 0.30 },
+            { n: "A5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "D5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "B4", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.35 }
+        ],
+        // 20. Бой часов перед Новым годом
+        [
+            { n: "C6", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "C5", d: 0.32 },
+            { n: "C6", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "C5", d: 0.32 },
+            { n: "D6", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "D5", d: 0.32 },
+            { n: "D6", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "D5", d: 0.32 },
+            { n: "E6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.32 },
+            { n: "F6", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "G5", d: 0.32 },
+            { n: "E6", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "B5", d: 0.32 },
+            { n: "C6", d: 1.60 }
+        ],
+        // 21. Новогодний мотив 1
+        [
+            { n: "C5", d: 0.27 }, { n: "G4", d: 0.27 }, { n: "A4", d: 0.27 }, { n: "B4", d: 0.30 },
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "C6", d: 1.35 }
+        ],
+        // 22. Новогодний мотив 2
+        [
+            { n: "E5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "G4", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "A4", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "D6", d: 0.30 },
+            { n: "C6", d: 1.40 }
+        ],
+        // 23. Новогодний мотив 3 (вальс)
+        [
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.32 },
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "F5", d: 0.32 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "D6", d: 0.32 },
+            { n: "C6", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.32 },
+            { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.32 },
+            { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "E5", d: 0.32 },
+            { n: "G5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "D6", d: 0.27 }, { n: "F6", d: 0.32 },
+            { n: "C6", d: 1.45 }
+        ],
+        // 24. Новогодний мотив 4
+        [
+            { n: "G5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "B5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "D6", d: 0.30 },
+            { n: "C6", d: 1.40 }
+        ],
+        // 25. Новогодний мотив 5
+        [
+            { n: "C6", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "E6", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.40 }
+        ],
+        // 26. Новогодний мотив 6
+        [
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "G4", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "A4", d: 0.30 },
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "C5", d: 0.30 },
+            { n: "F5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "F5", d: 0.30 },
+            { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "B4", d: 0.30 },
+            { n: "C5", d: 1.45 }
+        ],
+        // 27. Новогодний мотив 7
+        [
+            { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "B5", d: 0.27 }, { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.30 },
+            { n: "D5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "C6", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.40 }
+        ],
+        // 28. Новогодний мотив 8
+        [
+            { n: "G4", d: 0.27 }, { n: "C5", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "C6", d: 0.27 }, { n: "E6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "G5", d: 0.30 },
+            { n: "A4", d: 0.27 }, { n: "D5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "D6", d: 0.27 }, { n: "F6", d: 0.27 }, { n: "D6", d: 0.27 }, { n: "A5", d: 0.30 },
+            { n: "B4", d: 0.27 }, { n: "E5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "E6", d: 0.27 }, { n: "D6", d: 0.27 }, { n: "C6", d: 0.27 }, { n: "B5", d: 0.30 },
+            { n: "A5", d: 0.27 }, { n: "G5", d: 0.27 }, { n: "F5", d: 0.27 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 1.45 }
+        ],
+        // 29. Новогодний мотив 9
+        [
+            { n: "C5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "F5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "C6", d: 0.30 },
+            { n: "D6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "A5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.30 },
+            { n: "C5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "E6", d: 0.30 },
+            { n: "G6", d: 0.26 }, { n: "E6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "G5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "B4", d: 0.30 },
+            { n: "C5", d: 1.45 }
+        ],
+        // 30. Финальный салют
+        [
+            { n: "C5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "C6", d: 0.30 },
+            { n: "E6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "G5", d: 0.26 }, { n: "E5", d: 0.30 },
+            { n: "F5", d: 0.26 }, { n: "A5", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "F6", d: 0.30 },
+            { n: "E6", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "C6", d: 0.26 }, { n: "B5", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "B5", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "G6", d: 0.30 },
+            { n: "F6", d: 0.26 }, { n: "E6", d: 0.26 }, { n: "D6", d: 0.26 }, { n: "C6", d: 0.30 },
+            { n: "G5", d: 0.26 }, { n: "E5", d: 0.26 }, { n: "D5", d: 0.26 }, { n: "B4", d: 0.30 },
+            { n: "C6", d: 1.70 }
+        ]
+    ];
+
+    /* Названия мелодий: индекс соответствует индексу в NEW_YEAR_MELODIES */
+    const MELODY_TITLES = [
+        "Jingle Bells",
+        "В лесу родилась ёлочка",
+        "Маленькой ёлочке холодно зимой",
+        "Пять минут",
+        "Снежинка",
+        "Тихая ночь (Silent Night)",
+        "Deck the Halls",
+        "We Wish You a Merry Christmas",
+        "Jingle Bells (вариация)",
+        "Ёлочка (вариация)",
+        "Морозный вальс",
+        "Серебристые колокольчики",
+        "Зимний вечер",
+        "Огоньки на ёлке",
+        "Сказочный снегопад",
+        "Куранты",
+        "Праздничный хоровод",
+        "Золотая гирлянда",
+        "Санта в пути",
+        "Бой часов перед Новым годом",
+        "Новогодний мотив 1",
+        "Новогодний мотив 2",
+        "Новогодний мотив 3",
+        "Новогодний мотив 4",
+        "Новогодний мотив 5",
+        "Новогодний мотив 6",
+        "Новогодний мотив 7",
+        "Новогодний мотив 8",
+        "Новогодний мотив 9",
+        "Финальный салют"
+    ];
+
+    /* =========================================================================
+       СИНТЕЗАТОР
+       Triangle-осциллятор с мягкой атакой даёт звук, похожий на колокольчики /
+       мягкое пианино. Лёгкая реверберация добавляет «праздничного воздуха».
+       ========================================================================= */
+    const reverbEffect = new Tone.Reverb({ decay: 1.8, wet: 0.2 });
+    reverbEffect.toDestination();
+
+    const bellSynth = new Tone.PolySynth(Tone.Synth, {
+        oscillator: { type: "triangle" },
+        envelope: { attack: 0.02, decay: 0.25, sustain: 0.32, release: 0.8 }
+    });
+    bellSynth.connect(reverbEffect);
+    bellSynth.volume.value = -13;           // сбалансированная громкость
+    Tone.getDestination().volume.value = -3;
+
+    /* =========================================================================
+       СОСТОЯНИЕ ПЛЕЕРА (одновременно играет только одна мелодия)
+       ========================================================================= */
+    let activeMelodyIndex = null;          // индекс играющей мелодии или null
+    let activePlayButton = null;           // кнопка в состоянии «Играет...»
+    let activeCard = null;                 // карточка активной мелодии
+    let activeProgressFill = null;         // полоса прогресса активной карточки
+    let noteTimerId = null;                // таймер перехода к следующей ноте
+    let progressFrameId = null;            // кадр анимации прогресса
+    let playbackStartTime = 0;             // момент начала (performance.now)
+    let playbackTotalDuration = 0;         // суммарная длительность мелодии
+    let isAudioStarted = false;            // был ли запущен аудиоконтекст жестом пользователя
+
+    const playButtons = [];                // кнопки по индексам мелодий
+    const melodyCards = [];                // карточки по индексам мелодий
+    const progressFills = [];              // полосы прогресса по индексам мелодий
+
+    const melodyGrid = document.getElementById("melodyGrid");
+    const statusText = document.getElementById("statusText");
+    const statusDot = document.getElementById("statusDot");
+    const stopButton = document.getElementById("stopButton");
+    const volumeSlider = document.getElementById("volumeSlider");
+
+    /** Суммарная длительность мелодии в секундах. */
+    function calculateMelodyDuration(melody) {
+        return melody.reduce((totalSeconds, note) => totalSeconds + note.d, 0);
+    }
+
+    /** Создаёт разметку одного пункта списка и сохраняет ссылки на элементы. */
+    function createMelodyCard(index) {
+        const title = MELODY_TITLES[index];
+        const duration = calculateMelodyDuration(NEW_YEAR_MELODIES[index]);
+
+        const card = document.createElement("article");
+        card.className = "melodyCard";
+
+        const number = document.createElement("div");
+        number.className = "melodyNumber";
+        number.textContent = String(index + 1).padStart(2, "0");
+
+        const info = document.createElement("div");
+        info.className = "melodyInfo";
+
+        const titleElement = document.createElement("div");
+        titleElement.className = "melodyTitle";
+        titleElement.textContent = title;
+        titleElement.title = title;
+
+        const durationElement = document.createElement("div");
+        durationElement.className = "melodyDuration";
+        durationElement.textContent = "≈ " + duration.toFixed(1) + " с · " + NEW_YEAR_MELODIES[index].length + " нот";
+
+        const progressTrack = document.createElement("div");
+        progressTrack.className = "progressTrack";
+        const progressFill = document.createElement("div");
+        progressFill.className = "progressFill";
+        progressTrack.appendChild(progressFill);
+
+        info.append(titleElement, durationElement, progressTrack);
+
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "playButton";
+        button.textContent = "Проиграть";
+        button.setAttribute("aria-label", "Проиграть мелодию «" + title + "»");
+        button.addEventListener("click", () => handlePlayButtonClick(index));
+
+        card.append(number, info, button);
+        melodyGrid.appendChild(card);
+
+        playButtons[index] = button;
+        melodyCards[index] = card;
+        progressFills[index] = progressFill;
+    }
+
+    /** Отрисовывает все 30 пунктов списка. */
+    function renderMelodyList() {
+        NEW_YEAR_MELODIES.forEach((melody, index) => createMelodyCard(index));
+    }
+
+    /** Обновляет строку состояния в панели управления. */
+    function updateStatus(message, isPlaying, highlightedTitle) {
+        statusDot.classList.toggle("is-active", isPlaying);
+        if (highlightedTitle) {
+            statusText.innerHTML = "";
+            statusText.append(document.createTextNode(message));
+            const strong = document.createElement("strong");
+            strong.textContent = " " + highlightedTitle;
+            statusText.appendChild(strong);
+        } else {
+            statusText.textContent = message;
+        }
+    }
+
+    /** Возвращает интерфейс активной кнопки в исходное состояние и гасит звук. */
+    function stopCurrentMelody() {
+        // Отменяем запланированную следующую ноту и анимацию прогресса
+        if (noteTimerId !== null) { clearTimeout(noteTimerId); noteTimerId = null; }
+        if (progressFrameId !== null) { cancelAnimationFrame(progressFrameId); progressFrameId = null; }
+        bellSynth.releaseAll();
+
+        if (activePlayButton) {
+            activePlayButton.textContent = "Проиграть";
+            activePlayButton.classList.remove("is-playing");
+            activePlayButton.setAttribute("aria-label", "Проиграть мелодию «" + MELODY_TITLES[activeMelodyIndex] + "»");
+        }
+        if (activeCard) activeCard.classList.remove("is-active");
+        if (activeProgressFill) activeProgressFill.style.width = "0%";
+
+        activeMelodyIndex = null;
+        activePlayButton = null;
+        activeCard = null;
+        activeProgressFill = null;
+        playbackTotalDuration = 0;
+        updateStatus("Выберите мелодию из списка", false);
+    }
+
+    /** Плавно обновляет полосу прогресса во время проигрывания. */
+    function updateProgressAnimation() {
+        if (activeMelodyIndex === null || activeProgressFill === null) return;
+        const elapsedSeconds = (performance.now() - playbackStartTime) / 1000;
+        const progressPercent = Math.min(100, (elapsedSeconds / playbackTotalDuration) * 100);
+        activeProgressFill.style.width = progressPercent + "%";
+        progressFrameId = requestAnimationFrame(updateProgressAnimation);
+    }
+
+    /**
+     * Проигрывает одну ноту и планирует следующую через setTimeout.
+     * Такой подход позволяет мгновенно остановить мелодию: достаточно
+     * очистить таймер, и ни одна «будущая» нота не прозвучит.
+     */
+    function playNoteByIndex(noteIndex) {
+        if (activeMelodyIndex === null) return;
+        const melody = NEW_YEAR_MELODIES[activeMelodyIndex];
+
+        if (noteIndex >= melody.length) {
+            stopCurrentMelody(); // мелодия закончилась — возвращаем кнопку в исходное состояние
+            return;
+        }
+
+        const currentNote = melody[noteIndex];
+        // Нота звучит чуть короче шага, чтобы соседние ноты не сливались
+        bellSynth.triggerAttackRelease(currentNote.n, currentNote.d * 0.92, Tone.now());
+        noteTimerId = setTimeout(() => playNoteByIndex(noteIndex + 1), currentNote.d * 1000);
+    }
+
+    /** Запускает мелодию с нужным индексом, предварительно остановив предыдущую. */
+    function playMelody(index) {
+        stopCurrentMelody();                 // гарантируем: играет только одна мелодия
+
+        activeMelodyIndex = index;
+        activePlayButton = playButtons[index];
+        activeCard = melodyCards[index];
+        activeProgressFill = progressFills[index];
+        playbackTotalDuration = calculateMelodyDuration(NEW_YEAR_MELODIES[index]);
+        playbackStartTime = performance.now();
+
+        // Подсветка зелёным и текст «Играет...»
+        activePlayButton.textContent = "Играет...";
+        activePlayButton.classList.add("is-playing");
+        activePlayButton.setAttribute("aria-label", "Остановить мелодию «" + MELODY_TITLES[index] + "»");
+        activeCard.classList.add("is-active");
+        updateStatus("Сейчас играет:", true, (index + 1) + ". " + MELODY_TITLES[index]);
+
+        updateProgressAnimation();
+        playNoteByIndex(0);
+    }
+
+    /** Обработчик нажатия на кнопку: первый запуск аудиоконтекста + повторное нажатие = стоп. */
+    async function handlePlayButtonClick(index) {
+        if (typeof Tone === "undefined") {
+            updateStatus("Не удалось загрузить Tone.js — проверьте интернет", false);
+            return;
+        }
+        // Повторное нажатие на играющую кнопку останавливает мелодию
+        if (activeMelodyIndex === index) {
+            stopCurrentMelody();
+            return;
+        }
+        try {
+            if (!isAudioStarted) {
+                await Tone.start();          // обязательный запуск по жесту пользователя
+                isAudioStarted = true;
+            }
+            playMelody(index);
+        } catch (error) {
+            updateStatus("Не удалось запустить звук: " + error.message, false);
+        }
+    }
+
+    /** Регулятор громкости: переводит 0–100% в дБ в диапазоне -30…-6. */
+    function applyVolumeFromSlider() {
+        const volumePercent = Number(volumeSlider.value);
+        bellSynth.volume.value = -30 + (volumePercent / 100) * 24;
+    }
+
+    /** Создаёт декоративные снежинки со случайными параметрами. */
+    function createSnowflakes() {
+        const snowLayer = document.getElementById("snowLayer");
+        const snowflakeCount = 22;
+        for (let i = 0; i < snowflakeCount; i++) {
+            const snowflake = document.createElement("span");
+            snowflake.className = "snowflake";
+            snowflake.textContent = "❄";
+            snowflake.style.left = Math.random() * 100 + "%";
+            snowflake.style.fontSize = (9 + Math.random() * 13) + "px";
+            snowflake.style.animationDuration = (9 + Math.random() * 12) + "s";
+            snowflake.style.animationDelay = "-" + (Math.random() * 18) + "s";
+            snowflake.style.opacity = String(0.25 + Math.random() * 0.5);
+            snowLayer.appendChild(snowflake);
+        }
+    }
+
+    /* ===== Инициализация страницы ===== */
+    renderMelodyList();
+    createSnowflakes();
+    stopButton.addEventListener("click", stopCurrentMelody);
+    volumeSlider.addEventListener("input", applyVolumeFromSlider);
+    applyVolumeFromSlider();
+    </script>
+</body>
+</html>
